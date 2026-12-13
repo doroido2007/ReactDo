@@ -1,38 +1,37 @@
 import { useEffect, useState } from 'react'
 import TaskForm from './components/TaskForm.jsx'
 import TaskItem from './components/TaskItem.jsx'
-import { STORAGE_KEY, loadTasks, parseTasks } from './lib/storage.js'
+import { createTask, deleteTask, fetchTasks, importOldTasks, updateTask } from './lib/api.js'
 import { FILTERS, compareTasks, toDateText } from './lib/tasks.js'
 
 export default function App() {
-  const [tasks, setTasks] = useState(loadTasks);
+  const [tasks, setTasks] = useState(null); // null は読み込み中
   const [filter, setFilter] = useState("open");
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [deleted, setDeleted] = useState(null);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [error, setError] = useState("");
   const [today, setToday] = useState(() => toDateText(new Date()));
 
-  // タスクが変わるたびに自動保存
+  // 開いたときと、ほかの画面から戻ってきたときに、データベースから読み込む
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-      // 保存できたかどうかは、実際に保存してみないと分からないため
-      // oxlint-disable-next-line react/set-state-in-effect
-      setSaveFailed(false);
-    } catch {
-      setSaveFailed(true);
+    async function load() {
+      try {
+        setTasks(await fetchTasks());
+        setError("");
+      } catch {
+        setError("タスクを読み込めませんでした。start.bat の黒い画面が開いているか確認してください。");
+      }
     }
-  }, [tasks]);
-
-  // 別のタブで変更されたら、こちらにも反映
-  useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key !== STORAGE_KEY) return;
-      try { setTasks(parseTasks(e.newValue)); } catch { /* 読めない内容は無視 */ }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    async function start() {
+      let importFailed = false;
+      try { await importOldTasks(); } catch { importFailed = true; }
+      await load();
+      if (importFailed) setError("ブラウザに保存していた以前のタスクを移せませんでした。元のデータは残っています。ページを再読み込みすると、もう一度試します。");
+    }
+    start();
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
   }, []);
 
   // 開いたまま日付が変わっても「今日」を正しく保つ
@@ -48,25 +47,45 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [deleted]);
 
-  const update = (id, changes) => setTasks((list) => list.map((t) => (t.id === id ? { ...t, ...changes } : t)));
-
-  function add(values) {
-    const id = `t${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setTasks((list) => [...list, { ...values, id, done: false, createdAt: Date.now() }]);
-    // 追加したタスクが必ず見えるようにする
-    setQuery("");
-    if (filter !== "all") setFilter("open");
+  // データベースを変更してから、最新の一覧を読み直す。成功したら true を返す
+  async function save(action) {
+    try {
+      await action();
+      setTasks(await fetchTasks());
+      setError("");
+      return true;
+    } catch {
+      setError("保存できませんでした。start.bat の黒い画面が開いているか確認して、もう一度試してください。");
+      return false;
+    }
   }
 
-  function remove(task) {
-    setTasks((list) => list.filter((t) => t.id !== task.id));
-    setDeleted(task);
+  async function add(values) {
+    const task = { ...values, id: crypto.randomUUID(), done: false, createdAt: Date.now() };
+    const ok = await save(() => createTask(task));
+    if (ok) {
+      // 追加したタスクが必ず見えるようにする
+      setQuery("");
+      if (filter !== "all") setFilter("open");
+    }
+    return ok;
   }
 
-  function undo() {
-    setTasks((list) => [...list, deleted]);
-    setDeleted(null);
+  async function edit(task, values) {
+    const ok = await save(() => updateTask({ ...task, ...values }));
+    if (ok) setEditingId(null);
+    return ok;
   }
+
+  async function remove(task) {
+    if (await save(() => deleteTask(task.id))) setDeleted(task);
+  }
+
+  async function undo() {
+    if (await save(() => createTask(deleted))) setDeleted(null);
+  }
+
+  if (!tasks) return <main><p className={error ? "alert" : "empty"} role="status">{error || "読み込み中です。"}</p></main>;
 
   const word = query.trim().toLowerCase();
   const visible = tasks
@@ -86,7 +105,7 @@ export default function App() {
         </p>
       </header>
 
-      {saveFailed && <p className="alert" role="alert">保存できませんでした。このまま閉じると変更が失われます。ブラウザの設定で保存が許可されているか確認してください。</p>}
+      {error && <p className="alert" role="alert">{error}</p>}
 
       <TaskForm submitLabel="追加" onSubmit={add} />
       <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
@@ -109,13 +128,10 @@ export default function App() {
               <li key={task.id}>
                 {editingId === task.id
                   ? <TaskForm initial={task} submitLabel="保存"
-                      onSubmit={({ title, due, priority, category, note }) => {
-                        update(task.id, { title, due, priority, category, note });
-                        setEditingId(null);
-                      }}
+                      onSubmit={(values) => edit(task, values)}
                       onCancel={() => setEditingId(null)} />
                   : <TaskItem task={task} today={today}
-                      onToggle={() => update(task.id, { done: !task.done })}
+                      onToggle={() => save(() => updateTask({ ...task, done: !task.done }))}
                       onEdit={() => setEditingId(task.id)}
                       onDelete={() => remove(task)} />}
               </li>

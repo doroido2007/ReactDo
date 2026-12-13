@@ -1,10 +1,10 @@
 # todoリスト
 
-React + Vite で作ったtodoリストです。タスクはブラウザの localStorage に保存されます。
+React + Vite で作ったtodoリストです。タスクは SQLite のデータベース（`data/todo.db`）に保存されます。
 
 ## 使い方
 
-Node.js が必要です。
+Node.js 24 以上が必要です。Windows では `start.bat` をダブルクリックしても起動できます。
 
 ```sh
 npm install   # 最初の1回だけ
@@ -18,4 +18,9 @@ npm run dev   # 起動して http://localhost:5173 を開く
 
 - `src/App.jsx`: 画面全体とタスクの管理
 - `src/components/`: 入力フォーム（TaskForm）とタスク1件（TaskItem）
-- `src/lib/`: 保存（storage.js）と、日付・並び順・絞り込み（tasks.js）
+- `src/lib/`: APIの呼び出し（api.js）と、日付・並び順・絞り込み（tasks.js）
+- `server/`: タスクを読み書きするAPI（api.js）と、データベースの操作（database.js）
+
+## データのバックアップ
+
+アプリを止めてから `data/todo.db` をコピーします。戻すときは同じ場所に置きます。`data` フォルダは Git に含まれません。

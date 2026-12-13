@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# タスクのデータベース（個人のデータなので公開しない）
+data
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

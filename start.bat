@@ -13,8 +13,8 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist node_modules (
-  echo 初回の準備をしています...
+if not exist node_modules\express (
+  echo 必要なパッケージの準備をしています...
   call npm.cmd install
   if errorlevel 1 (
     echo 準備に失敗しました。上のメッセージを確認してください。

@@ -1,18 +1,22 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { PRIORITIES } from '../lib/tasks.js'
 
 const BLANK = { title: "", due: "", priority: "mid", category: "", note: "" };
 
 export default function TaskForm({ initial = BLANK, submitLabel, onSubmit, onCancel }) {
   const [values, setValues] = useState(initial);
+  const saving = useRef(false); // 保存中かどうか（連打による二重登録を防ぐ）
   const set = (key) => (e) => setValues({ ...values, [key]: e.target.value });
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const title = values.title.trim();
-    if (!title) return;
-    onSubmit({ ...values, title, category: values.category.trim(), note: values.note.trim() });
-    if (!onCancel) setValues(BLANK);
+    if (!title || saving.current) return;
+    saving.current = true;
+    const ok = await onSubmit({ ...values, title, category: values.category.trim(), note: values.note.trim() });
+    saving.current = false;
+    // 保存に失敗したときは、入力した内容を残す
+    if (ok && !onCancel) setValues(BLANK);
   }
 
   return (
