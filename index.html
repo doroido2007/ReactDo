@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>todoリスト</title>
+<style>
+  :root {
+    --bg: #f3f5f4; --panel: #ffffff; --text: #1d2623; --sub: #5d6a65; --line: #d8dfdc;
+    --accent: #14664f; --on-accent: #ffffff; --accent-soft: #e0efe9;
+    --danger: #b3321f; --danger-soft: #fbe8e4; --warn: #85560a; --warn-soft: #fbf0d9;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141917; --panel: #1d2421; --text: #e6ece9; --sub: #9daba5; --line: #35403b;
+      --accent: #6cc7a8; --on-accent: #0e1f19; --accent-soft: #203a31;
+      --danger: #f2917f; --danger-soft: #40231e; --warn: #e5b961; --warn-soft: #3a2f18;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 96px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 24px; margin: 0; }
+  .summary { color: var(--sub); margin: 0; font-size: 14px; }
+  .summary strong { color: var(--danger); }
+
+  input, select, textarea, button { font: inherit; color: inherit; }
+  input[type=text], input[type=search], input[type=date], select, textarea {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 10px; min-height: 42px; width: 100%;
+  }
+  textarea { resize: vertical; display: block; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { cursor: pointer; border: 1px solid transparent; border-radius: 6px; padding: 7px 14px; min-height: 42px; background: none; white-space: nowrap; }
+  .primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .primary:disabled { opacity: .45; cursor: default; }
+  .plain { border-color: var(--line); background: var(--panel); }
+  .text { color: var(--sub); min-height: 36px; padding: 4px 8px; font-size: 14px; }
+  .text:hover { color: var(--text); text-decoration: underline; }
+
+  .form { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; }
+  .form label { font-size: 13px; color: var(--sub); display: grid; gap: 4px; }
+  .form label > * { font-size: 16px; color: var(--text); }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 12px; align-items: center; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; }
+  .tabs button { padding: 5px 12px; min-height: 38px; color: var(--sub); }
+  .tabs button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tools input { flex: 1 1 180px; width: auto; }
+
+  ul { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  li + li { border-top: 1px solid var(--line); }
+  li .form { border: 0; border-radius: 0; }
+  .task { display: flex; gap: 12px; padding: 12px 12px 12px 16px; align-items: flex-start; }
+  .task input[type=checkbox] { width: 20px; height: 20px; margin: 3px 0 0; accent-color: var(--accent); flex: none; cursor: pointer; }
+  .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .title { cursor: pointer; }
+  .done .title { text-decoration: line-through; color: var(--sub); }
+  .note { margin: 2px 0 0; color: var(--sub); font-size: 14px; white-space: pre-wrap; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 13px; color: var(--sub); }
+  .meta:empty { display: none; }
+  .meta span { padding: 0 8px; border-radius: 4px; background: var(--bg); }
+  .meta .over, .meta .high { background: var(--danger-soft); color: var(--danger); }
+  .meta .today { background: var(--warn-soft); color: var(--warn); }
+  .actions { display: flex; flex: none; }
+
+  .empty { text-align: center; color: var(--sub); padding: 40px 16px; border: 1px dashed var(--line); border-radius: 10px; margin: 0; }
+  .alert { background: var(--danger-soft); color: var(--danger); padding: 10px 14px; border-radius: 8px; margin: 0 0 16px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+    background: var(--text); color: var(--bg); border-radius: 8px; padding: 6px 8px 6px 16px; display: flex; align-items: center; gap: 12px;
+  }
+  .toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast button { font-weight: 600; text-decoration: underline; padding: 4px 10px; }
+  @media (max-width: 560px) {
+    .row { grid-template-columns: 1fr 1fr; }
+    .row label:first-child { grid-column: 1 / -1; }
+    .task { flex-wrap: wrap; }
+    .body { flex-basis: calc(100% - 40px); }
+    .actions { margin-left: auto; }
+  }
+</style>
+</head>
+<body>
+<main id="root">
+  <p class="empty">読み込み中です。表示が変わらない場合は、インターネット接続を確認して再読み込みしてください。</p>
+</main>
+
+<!-- React本体と、JSXをブラウザで変換するBabel（CDNから読み込み） -->
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect } = React;
+
+// ---------- 保存 ----------
+const STORAGE_KEY = "todo-app.tasks";
+
+function parseTasks(text) {
+  const data = JSON.parse(text || "[]");
+  if (!Array.isArray(data)) throw new Error("保存データの形式が違います");
+  return data;
+}
+
+function loadTasks() {
+  const text = localStorage.getItem(STORAGE_KEY);
+  try {
+    return parseTasks(text);
+  } catch (e) {
+    // 壊れたデータは上書きで失わないよう、別の名前で残しておく
+    localStorage.setItem(STORAGE_KEY + ".broken", text);
+    return [];
+  }
+}
+
+// ---------- 日付・並び順 ----------
+const PRIORITIES = { high: "高", mid: "中", low: "低" };
+const PRIORITY_ORDER = { high: 0, mid: 1, low: 2 };
+
+// 日本時間など、使っているPCの日付で "2026-01-31" の形にする
+function toDateText(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function dueLabel(due, today) {
+  if (due === today) return "今日まで";
+  const [y, m, d] = due.split("-").map(Number);
+  const week = "日月火水木金土"[new Date(y, m - 1, d).getDay()];
+  const year = y === Number(today.slice(0, 4)) ? "" : `${y}年`;
+  return `${year}${m}月${d}日(${week})${due < today ? " 期限切れ" : ""}`;
+}
+
+// 未完了が先。その中は期限が近い順、同じなら優先度の高い順
+function compareTasks(a, b) {
+  if (a.done !== b.done) return a.done ? 1 : -1;
+  if (a.due !== b.due) return (a.due || "9999-99-99") < (b.due || "9999-99-99") ? -1 : 1;
+  return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] || a.createdAt - b.createdAt;
+}
+
+const FILTERS = {
+  open:  { label: "未完了",   match: (t) => !t.done, empty: "未完了のタスクはありません。" },
+  today: { label: "今日まで", match: (t, today) => !t.done && t.due && t.due <= today, empty: "今日までのタスクはありません。" },
+  done:  { label: "完了",     match: (t) => t.done, empty: "完了したタスクはまだありません。" },
+  all:   { label: "すべて",   match: () => true, empty: "タスクはまだありません。上の欄から追加できます。" },
+};
+
+// ---------- 追加・編集フォーム ----------
+const BLANK = { title: "", due: "", priority: "mid", category: "", note: "" };
+
+function TaskForm({ initial = BLANK, submitLabel, onSubmit, onCancel }) {
+  const [values, setValues] = useState(initial);
+  const set = (key) => (e) => setValues({ ...values, [key]: e.target.value });
+
+  function submit(e) {
+    e.preventDefault();
+    const title = values.title.trim();
+    if (!title) return;
+    onSubmit({ ...values, title, category: values.category.trim(), note: values.note.trim() });
+    if (!onCancel) setValues(BLANK);
+  }
+
+  return (
+    <form className="form" onSubmit={submit}>
+      <label>やること
+        <input type="text" value={values.title} onChange={set("title")} maxLength="200"
+          placeholder="例：A社に見積書を送る" autoFocus />
+      </label>
+      <div className="row">
+        <label>分類
+          <input type="text" value={values.category} onChange={set("category")} list="categories" maxLength="30" placeholder="例：営業" />
+        </label>
+        <label>期限
+          <input type="date" value={values.due} onChange={set("due")} max="9999-12-31" />
+        </label>
+        <label>優先度
+          <select value={values.priority} onChange={set("priority")}>
+            {Object.entries(PRIORITIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <label>メモ
+        <textarea rows="1" value={values.note} onChange={set("note")} />
+      </label>
+      <div className="buttons">
+        {onCancel && <button type="button" className="plain" onClick={onCancel}>キャンセル</button>}
+        <button className="primary" disabled={!values.title.trim()}>{submitLabel}</button>
+      </div>
+    </form>
+  );
+}
+
+// ---------- タスク1件 ----------
+function TaskItem({ task, today, onToggle, onEdit, onDelete }) {
+  const dueClass = task.done ? "" : task.due < today ? "over" : task.due === today ? "today" : "";
+  return (
+    <div className={"task" + (task.done ? " done" : "")}>
+      <input type="checkbox" id={task.id} checked={task.done} onChange={onToggle} />
+      <div className="body">
+        <label className="title" htmlFor={task.id}>{task.title}</label>
+        {task.note && <p className="note">{task.note}</p>}
+        <div className="meta">
+          {task.due && <span className={dueClass}>{dueLabel(task.due, today)}</span>}
+          {task.priority !== "mid" && <span className={task.done ? "" : task.priority}>優先度 {PRIORITIES[task.priority]}</span>}
+          {task.category && <span>{task.category}</span>}
+        </div>
+      </div>
+      <div className="actions">
+        <button className="text" onClick={onEdit} aria-label={`${task.title}を編集`}>編集</button>
+        <button className="text" onClick={onDelete} aria-label={`${task.title}を削除`}>削除</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- 画面全体 ----------
+function App() {
+  const [tasks, setTasks] = useState(loadTasks);
+  const [filter, setFilter] = useState("open");
+  const [query, setQuery] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [deleted, setDeleted] = useState(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [today, setToday] = useState(() => toDateText(new Date()));
+
+  // タスクが変わるたびに自動保存
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      setSaveFailed(false);
+    } catch (e) {
+      setSaveFailed(true);
+    }
+  }, [tasks]);
+
+  // 別のタブで変更されたら、こちらにも反映
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== STORAGE_KEY) return;
+      try { setTasks(parseTasks(e.newValue)); } catch (err) { /* 読めない内容は無視 */ }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // 開いたまま日付が変わっても「今日」を正しく保つ
+  useEffect(() => {
+    const timer = setInterval(() => setToday(toDateText(new Date())), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 「元に戻す」は8秒で消える
+  useEffect(() => {
+    if (!deleted) return;
+    const timer = setTimeout(() => setDeleted(null), 8000);
+    return () => clearTimeout(timer);
+  }, [deleted]);
+
+  const update = (id, changes) => setTasks((list) => list.map((t) => (t.id === id ? { ...t, ...changes } : t)));
+
+  function add(values) {
+    const id = `t${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setTasks((list) => [...list, { ...values, id, done: false, createdAt: Date.now() }]);
+    // 追加したタスクが必ず見えるようにする
+    setQuery("");
+    if (filter !== "all") setFilter("open");
+  }
+
+  function remove(task) {
+    setTasks((list) => list.filter((t) => t.id !== task.id));
+    setDeleted(task);
+  }
+
+  function undo() {
+    setTasks((list) => [...list, deleted]);
+    setDeleted(null);
+  }
+
+  const word = query.trim().toLowerCase();
+  const visible = tasks
+    .filter((t) => FILTERS[filter].match(t, today))
+    .filter((t) => [t.title, t.note, t.category].join("\n").toLowerCase().includes(word))
+    .sort(compareTasks);
+  const overdue = tasks.filter((t) => !t.done && t.due && t.due < today).length;
+  const categories = [...new Set(tasks.map((t) => t.category).filter(Boolean))];
+
+  return (
+    <React.Fragment>
+      <header>
+        <h1>todoリスト</h1>
+        <p className="summary">
+          残り{tasks.filter((t) => !t.done).length}件
+          {overdue > 0 && <React.Fragment>、<strong>期限切れ{overdue}件</strong></React.Fragment>}
+        </p>
+      </header>
+
+      {saveFailed && <p className="alert" role="alert">保存できませんでした。このまま閉じると変更が失われます。ブラウザの設定で保存が許可されているか確認してください。</p>}
+
+      <TaskForm submitLabel="追加" onSubmit={add} />
+      <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+
+      <div className="tools">
+        <div className="tabs">
+          {Object.entries(FILTERS).map(([key, f]) => (
+            <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              {f.label} {tasks.filter((t) => f.match(t, today)).length}
+            </button>
+          ))}
+        </div>
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="検索" aria-label="タスクを検索" />
+      </div>
+
+      {visible.length === 0
+        ? <p className="empty">{word ? `「${query.trim()}」に合うタスクはありません。` : FILTERS[filter].empty}</p>
+        : <ul>
+            {visible.map((task) => (
+              <li key={task.id}>
+                {editingId === task.id
+                  ? <TaskForm initial={task} submitLabel="保存"
+                      onSubmit={({ title, due, priority, category, note }) => {
+                        update(task.id, { title, due, priority, category, note });
+                        setEditingId(null);
+                      }}
+                      onCancel={() => setEditingId(null)} />
+                  : <TaskItem task={task} today={today}
+                      onToggle={() => update(task.id, { done: !task.done })}
+                      onEdit={() => setEditingId(task.id)}
+                      onDelete={() => remove(task)} />}
+              </li>
+            ))}
+          </ul>}
+
+      {deleted && (
+        <div className="toast" role="status">
+          <span>「{deleted.title}」を削除しました</span>
+          <button onClick={undo}>元に戻す</button>
+        </div>
+      )}
+    </React.Fragment>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
