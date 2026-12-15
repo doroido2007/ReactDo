@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>見つかりません - todoリスト</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<main>
+  <h1>タスクが見つかりません</h1>
+  <p class="empty">すでに削除されたかもしれません。<a th:href="@{/tasks}">一覧に戻る</a></p>
+</main>
+</body>
+</html>

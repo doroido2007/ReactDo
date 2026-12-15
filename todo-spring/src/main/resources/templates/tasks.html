@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>todoリスト</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<main>
+  <header>
+    <h1>todoリスト</h1>
+    <p class="summary">
+      残り<span th:text="${remaining}">0</span>件<th:block th:if="${overdue > 0}">、<strong th:text="|期限切れ${overdue}件|">期限切れ1件</strong></th:block>
+    </p>
+  </header>
+
+  <!-- 追加フォーム -->
+  <form class="form" method="post" th:action="@{/tasks}" th:object="${newTask}">
+    <input type="hidden" name="filter" th:value="${filter.key}">
+    <th:block th:replace="~{task-form :: fields(${editId == null})}"></th:block>
+    <div class="buttons">
+      <button class="primary">追加</button>
+    </div>
+  </form>
+  <datalist id="categories">
+    <option th:each="c : ${categories}" th:value="${c}"></option>
+  </datalist>
+
+  <!-- 絞り込みと検索 -->
+  <div class="tools">
+    <nav class="tabs" aria-label="絞り込み">
+      <a th:each="f : ${filters}"
+         th:href="${q.isEmpty()} ? @{/tasks(filter=${f.key})} : @{/tasks(filter=${f.key},q=${q})}"
+         th:aria-current="${f == filter} ? 'page'"
+         th:text="|${f.label} ${counts.get(f)}|">未完了 0</a>
+    </nav>
+    <form class="search" method="get" th:action="@{/tasks}" role="search">
+      <input type="hidden" name="filter" th:value="${filter.key}">
+      <input type="search" name="q" th:value="${q}" placeholder="検索" aria-label="タスクを検索">
+    </form>
+  </div>
+
+  <!-- 一覧 -->
+  <p class="empty" th:if="${tasks.isEmpty()}"
+     th:text="${q.isEmpty()} ? ${filter.emptyMessage} : |「${q}」に合うタスクはありません。|">タスクはありません。</p>
+  <ul th:unless="${tasks.isEmpty()}">
+    <li th:each="task : ${tasks}" th:id="|task-${task.id}|">
+
+      <!-- 編集中のタスクは、入力フォームで表示する -->
+      <form th:if="${task.id == editId}" class="form" method="post"
+            th:action="@{/tasks/{id}(id=${task.id})}" th:object="${editTask}">
+        <input type="hidden" name="filter" th:value="${filter.key}">
+        <input type="hidden" name="q" th:value="${q}">
+        <th:block th:replace="~{task-form :: fields(true)}"></th:block>
+        <div class="buttons">
+          <a class="plain" th:href="@{/tasks(filter=${filter.key},q=${q})} + '#task-' + ${task.id}">キャンセル</a>
+          <button class="primary">保存</button>
+        </div>
+      </form>
+
+      <div th:unless="${task.id == editId}" class="task" th:classappend="${task.done} ? 'done'">
+        <form class="toggle" method="post" th:action="@{/tasks/{id}/toggle(id=${task.id})}">
+          <input type="hidden" name="filter" th:value="${filter.key}">
+          <input type="hidden" name="q" th:value="${q}">
+          <button class="check" th:aria-pressed="${task.done}"
+                  th:aria-label="${task.done} ? |${task.title}を未完了に戻す| : |${task.title}を完了にする|"></button>
+        </form>
+        <div class="body">
+          <span class="title" th:text="${task.title}">やること</span>
+          <p class="note" th:unless="${task.note.isEmpty()}" th:text="${task.note}">メモ</p>
+          <div class="meta">
+            <span th:if="${task.due != null}" th:class="${task.dueClass(today)}" th:text="${task.dueLabel(today)}">12月20日(日)</span>
+            <span th:if="${task.priority.name() != 'MID'}" th:class="${task.done} ? '' : ${#strings.toLowerCase(task.priority.name())}"
+                  th:text="|優先度 ${task.priority.label}|">優先度 高</span>
+            <span th:unless="${task.category.isEmpty()}" th:text="${task.category}">分類</span>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="text" th:href="@{/tasks(filter=${filter.key},q=${q},edit=${task.id})} + '#task-' + ${task.id}"
+             th:aria-label="|${task.title}を編集|">編集</a>
+          <form method="post" th:action="@{/tasks/{id}/delete(id=${task.id})}"
+                onsubmit="return confirm('このタスクを削除しますか？');">
+            <input type="hidden" name="filter" th:value="${filter.key}">
+            <input type="hidden" name="q" th:value="${q}">
+            <button class="text" th:aria-label="|${task.title}を削除|">削除</button>
+          </form>
+        </div>
+      </div>
+    </li>
+  </ul>
+
+  <p class="toast flash" role="status" th:if="${message}" th:text="${message}">追加しました</p>
+</main>
+</body>
+</html>

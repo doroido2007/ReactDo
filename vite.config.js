@@ -14,5 +14,5 @@ function todoApi() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), todoApi()],
-  server: { watch: { ignored: ['**/data/**'] } },
+  server: { watch: { ignored: ['**/data/**', '**/todo-spring/**'] } },
 })

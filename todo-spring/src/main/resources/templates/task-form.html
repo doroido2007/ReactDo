@@ -1,0 +1,25 @@
+<!-- 追加と編集で共通の入力欄。呼び出す側の th:object のデータを表示・送信する -->
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="fields(focus)">
+  <ul class="errors" th:if="${#fields.hasErrors('*')}" role="alert">
+    <li th:each="error : ${#fields.errors('*')}" th:text="${error}">エラー</li>
+  </ul>
+  <label>やること
+    <input type="text" th:field="*{title}" maxlength="200" placeholder="例：A社に見積書を送る" th:autofocus="${focus}">
+  </label>
+  <div class="row">
+    <label>分類
+      <input type="text" th:field="*{category}" list="categories" maxlength="30" placeholder="例：営業">
+    </label>
+    <label>期限
+      <input type="date" th:field="*{due}" max="9999-12-31">
+    </label>
+    <label>優先度
+      <select th:field="*{priority}">
+        <option th:each="p : ${priorities}" th:value="${p}" th:text="${p.label}">中</option>
+      </select>
+    </label>
+  </div>
+  <label>メモ
+    <textarea th:field="*{note}" rows="1" maxlength="2000"></textarea>
+  </label>
+</th:block>
